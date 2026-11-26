@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+from pathlib import Path
 
 import pytest
 from werkzeug.datastructures import MultiDict
@@ -285,3 +286,83 @@ def test_http_lock_without_previous_errors(client):
 
 def test_http_healthz(client):
     assert client.get("/healthz").json == {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# rehearsal / follow-along page
+# ---------------------------------------------------------------------------
+
+
+def test_http_rehearse_demo_without_solve(client):
+    response = client.get("/rehearse")
+    assert response.status_code == 200
+    body = response.data.decode()
+    assert "排练跟拍".encode() in response.data
+    assert 'id="range-start"'.encode() in response.data
+    assert 'id="range-end"'.encode() in response.data
+    assert "data-beats".encode() in response.data
+    assert "data-cue".encode() in response.data
+    assert "运行自测".encode() in response.data
+    # Demo assignment covers pages 1 and 2.
+    assert "第 2 页" in body
+    # The "copy" dict key must render as text, not dict.copy method repr.
+    assert "本页正文" in body
+    assert "built-in method" not in body
+    # Static timing engine + self test are wired into the page.
+    assert "/static/beat-engine.js" in body
+    assert "/static/rehearse-selftest.js" in body
+    assert "/static/rehearse.js" in body
+
+
+@pytest.mark.parametrize("alias", ["/rehearsal", "/practice"])
+def test_http_rehearse_route_aliases(client, alias):
+    response = client.get(alias)
+    assert response.status_code == 200
+    assert "排练跟拍".encode() in response.data
+
+
+def test_http_rehearse_static_assets(client):
+    for asset in ("beat-engine.js", "rehearse-selftest.js", "rehearse.js"):
+        response = client.get(f"/static/{asset}")
+        assert response.status_code == 200, asset
+        assert len(response.data) > 100
+
+
+def test_http_rehearse_uses_last_solved_assignment(client):
+    solve_response = client.post(
+        "/solve",
+        data=form_data([4, 4, 4, 4], 8, [1, 2, 3, 4], [False, True, False]),
+    )
+    assert solve_response.status_code == 200
+
+    response = client.get("/rehearse")
+    assert response.status_code == 200
+    body = response.data.decode()
+    # The solved assignment is steps 1-2 on page 1 and 3-4 on page 2.
+    assert "第 2 页" in body
+    assert '"page": 2' in body
+    assert 'data-testid="demo-banner"' not in body
+
+
+def test_http_index_links_to_rehearse(client):
+    body = client.get("/").data.decode()
+    assert 'href="/rehearse"' in body
+
+
+def test_javascript_selftest_suite_passes():
+    """Run the same deterministic timing self tests under Node, if present."""
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not available")
+    runner = Path(__file__).parent / "tools" / "run_selftest.js"
+    result = subprocess.run(
+        [node, str(runner)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "4/4 passed" in result.stdout

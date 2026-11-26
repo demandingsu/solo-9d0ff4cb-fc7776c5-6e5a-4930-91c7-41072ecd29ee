@@ -11,6 +11,7 @@ from solver import (
     MAX_STEPS,
     InputError,
     Page,
+    perform,
     solve,
 )
 
@@ -117,6 +118,50 @@ def _parse_form(
 @app.get("/healthz")
 def healthz():
     return {"status": "ok"}
+
+
+def _demo_rehearsal_steps() -> list[dict]:
+    """A built-in solved assignment so /rehearse works in a fresh session."""
+    outcome = solve(
+        DEFAULT_LINES, DEFAULT_CAPACITY, DEFAULT_STEPS, DEFAULT_RESTS
+    )
+    return outcome.steps
+
+
+@app.get("/rehearse")
+def rehearse():
+    """Rehearsal follow-along page.
+
+    Uses the per-step page assignment from the last successful solve stored in
+    the session; falls back to the default demo arrangement so the page (and
+    its self tests) work before any solve.
+    """
+    steps: list[dict] | None = None
+    last = _load_last()
+    if last is not None:
+        layout = tuple(
+            Page(tuple(page.sections), page.reprint) for page in last["pages"]
+        )
+        steps = perform(
+            layout,
+            last["steps"],
+            last["rests"],
+            len(last["lines"]),
+        )
+    demo = steps is None
+    if steps is None:
+        steps = _demo_rehearsal_steps()
+    return render_template(
+        "rehearse.html",
+        steps=steps,
+        demo=demo,
+        max_steps=MAX_STEPS,
+    )
+
+
+# Convenience aliases for the rehearsal page under common names.
+app.add_url_rule("/rehearsal", endpoint="rehearsal", view_func=rehearse)
+app.add_url_rule("/practice", endpoint="practice", view_func=rehearse)
 
 
 @app.get("/")

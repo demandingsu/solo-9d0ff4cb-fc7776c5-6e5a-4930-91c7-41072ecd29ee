@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY solver.py app.py ./
 COPY templates ./templates
+COPY static ./static
 
 RUN useradd --create-home --uid 10001 appuser
 USER appuser

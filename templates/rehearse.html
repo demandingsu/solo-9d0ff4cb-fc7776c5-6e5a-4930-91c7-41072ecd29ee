@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排练跟拍 · 排练分谱排页</title>
+<style>
+  :root {
+    --ink: #17202a;
+    --muted: #5b6773;
+    --paper: #fbf8f1;
+    --line: #d9d2c3;
+    --accent: #8b3a2f;
+    --accent-soft: #f4e3de;
+    --ok: #1f6f4a;
+    --ok-soft: #e5f3eb;
+    --warn: #8a4b00;
+    --warn-soft: #fff1d6;
+    --cue: #b45309;
+    --cue-soft: #fdecc8;
+    --bad: #a01e1e;
+    --bad-soft: #fbe4e4;
+    --shadow: 0 1px 2px rgba(23, 32, 42, .08), 0 8px 24px rgba(23, 32, 42, .06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: #efe9dd;
+    font: 16px/1.55 "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  }
+  header.masthead {
+    padding: 24px clamp(16px, 5vw, 48px) 16px;
+    background: var(--paper);
+    border-bottom: 3px double var(--line);
+    display: flex; justify-content: space-between; gap: 16px;
+    align-items: flex-end; flex-wrap: wrap;
+  }
+  header.masthead h1 { margin: 0 0 4px; font-size: clamp(22px, 3vw, 30px); letter-spacing: .04em; }
+  header.masthead p { margin: 0; color: var(--muted); max-width: 70ch; font-size: 14.5px; }
+  header.masthead nav a { color: var(--accent); text-decoration: none; font-weight: 700; white-space: nowrap; }
+  header.masthead nav a:hover { text-decoration: underline; }
+  main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: clamp(16px, 3vw, 28px) clamp(12px, 4vw, 32px) 64px;
+    display: grid; gap: 18px;
+  }
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 20px 22px;
+  }
+  h2 { margin: 0 0 10px; font-size: 19px; letter-spacing: .03em; }
+  .hint { color: var(--muted); font-size: 14px; margin: 6px 0; }
+  .demo-banner {
+    background: var(--warn-soft); border: 1px solid #e8cd94; color: var(--warn);
+    border-radius: 8px; padding: 10px 14px; font-size: 14px;
+  }
+  .demo-banner a { color: var(--accent); font-weight: 700; }
+
+  /* stage / now playing */
+  .stage-top { display: flex; gap: clamp(18px, 4vw, 48px); flex-wrap: wrap; align-items: center; }
+  .now-readout { min-width: 240px; }
+  .now-step { font-size: clamp(26px, 4vw, 40px); font-weight: 800; letter-spacing: .04em; line-height: 1.15; }
+  .now-step #now-step-num { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .now-loc { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .loc-box {
+    border: 1px solid var(--line); background: #fffdf8; border-radius: 8px;
+    padding: 6px 14px; font-size: 17px;
+  }
+  .loc-box b { font-size: 24px; color: var(--accent); font-variant-numeric: tabular-nums; padding: 0 2px; }
+  .now-copy { color: var(--muted); font-size: 13.5px; margin-top: 6px; }
+  .beat-console { flex: 1; min-width: 260px; }
+  .cue-badge {
+    display: inline-block;
+    background: var(--cue-soft); border: 1.5px solid var(--cue); color: var(--cue);
+    font-weight: 800; font-size: 17px; letter-spacing: .08em;
+    padding: 6px 16px; border-radius: 999px; margin-bottom: 10px;
+    animation: pulse .5s ease-in-out infinite alternate;
+  }
+  .cue-badge[hidden] { display: none; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+  .dots { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .dot {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--line); background: #fffdf8;
+    display: grid; place-items: center; font-size: 12px; color: var(--muted);
+    font-variant-numeric: tabular-nums; transition: transform .05s, background .05s;
+  }
+  .dot.passed { background: #e7e0d1; border-color: #c9bfa9; }
+  .dot.current { border-color: var(--accent); transform: scale(1.25); font-weight: 800; color: var(--accent); }
+  .dot.cue-point { border-color: var(--cue); }
+  .dot.current.cue { background: var(--cue); border-color: var(--cue); color: #fff; box-shadow: 0 0 0 4px var(--cue-soft); }
+  .progress { height: 8px; border-radius: 99px; background: #e7e0d1; overflow: hidden; }
+  .progress-bar { height: 100%; width: 0%; background: var(--accent); border-radius: 99px; }
+  .beat-meta { margin-top: 6px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  #now-status[data-state="playing"] { color: var(--ok); font-weight: 700; }
+  #now-status[data-state="paused"] { color: var(--warn); font-weight: 700; }
+
+  .transport { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 6px;
+    border: 1px solid var(--line); background: #fffdf8; color: var(--ink);
+    padding: 8px 14px;
+  }
+  button:hover:not([disabled]) { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; padding: 10px 22px; }
+  button.primary:hover:not([disabled]) { background: #742d24; color: #fff; }
+  button.warn-btn { border-color: #d9a441; color: var(--warn); background: var(--warn-soft); }
+  button[disabled] { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .bpm-box { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+  .bpm-box input[type="number"] { width: 74px; padding: 7px 8px; font: inherit; }
+  .bpm-box input[type="range"] { width: 150px; accent-color: var(--accent); }
+  #freeze-status { min-height: 1.4em; }
+
+  .range-picker { font-size: 16px; margin: 4px 0 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .range-picker select {
+    font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fffdf8;
+    max-width: 320px;
+  }
+  .table-wrap { overflow-x: auto; margin-top: 10px; }
+  table.steps { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  table.steps th, table.steps td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: middle; }
+  table.steps th { background: #f3ede2; font-size: 13px; letter-spacing: .04em; color: var(--muted); }
+  table.steps td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+  table.steps tr { transition: background .08s; }
+  table.steps tr.out-range { opacity: .4; }
+  table.steps tr.in-range { background: transparent; }
+  table.steps tr.active { background: var(--accent-soft) !important; box-shadow: inset 4px 0 0 var(--accent); }
+  table.steps tr.active td:first-child { position: relative; }
+  table.steps tr.cue-row td.cue-cell { font-weight: 700; color: var(--cue); }
+  .beats-input { width: 76px; padding: 6px 8px; font: inherit; font-variant-numeric: tabular-nums; }
+  input[type="checkbox"].cue-input { width: 20px; height: 20px; accent-color: var(--cue); cursor: pointer; }
+  .cue-tag { color: var(--cue); font-size: 12.5px; font-weight: 700; margin-left: 6px; }
+
+  .selftest-results { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+  .selftest-row { border-radius: 8px; padding: 10px 14px; border: 1px solid var(--line); background: #fffdf8; }
+  .selftest-row.ok { background: var(--ok-soft); border-color: #b9dcc8; }
+  .selftest-row.bad { background: var(--bad-soft); border-color: #e3b4b4; }
+  .selftest-row .st-name { font-weight: 700; }
+  .selftest-row .st-badge { display: inline-block; min-width: 52px; font-weight: 800; margin-right: 8px; }
+  .selftest-row.ok .st-badge { color: var(--ok); }
+  .selftest-row.bad .st-badge { color: var(--bad); }
+  .selftest-row .st-detail { display: block; color: var(--muted); font-size: 13.5px; margin-top: 3px; }
+  #selftest-summary { font-weight: 800; }
+  #selftest-summary.all-ok { color: var(--ok); }
+  #selftest-summary.has-fail { color: var(--bad); }
+
+  details.help { margin-top: 4px; }
+  details.help summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+  details.help ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  @media (max-width: 640px) {
+    .bpm-box input[type="range"] { width: 110px; }
+  }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div>
+    <h1>排练分谱 · 跟拍排练</h1>
+    <p>从排好的逐步页码表里选一段连续步骤，给每步填总拍数（含空拍），勾出要提前一拍预告的入场。页面循环打拍，亮出当前步骤的小节与页码。</p>
+  </div>
+  <nav><a href="{{ url_for('index') }}">← 返回排页</a></nav>
+</header>
+
+<main>
+  {% if demo %}
+  <div class="demo-banner" data-testid="demo-banner">
+    当前还没有在本浏览器会话里成功排过页，下面使用内置示范页码（第 1–4 步）。
+    先到<a href="{{ url_for('index') }}">排页页</a>排出自己的分谱，再点「进入排练跟拍」，就会带上真实的小节与页码。
+  </div>
+  {% endif %}
+
+  <section class="card stage-card" aria-label="跟拍控制台">
+    <div class="stage-top">
+      <div class="now-readout" aria-live="polite">
+        <div class="now-step">第 <span id="now-step-num" data-testid="now-step">1</span> 步</div>
+        <div class="now-loc">
+          <span class="loc-box">第 <b id="now-section" data-testid="now-section">1</b> 小节</span>
+          <span class="loc-box">第 <b id="now-page" data-testid="now-page">1</b> 页</span>
+        </div>
+        <div class="now-copy" id="now-copy"></div>
+      </div>
+      <div class="beat-console">
+        <div id="cue-badge" class="cue-badge" data-testid="cue-badge" hidden>入场预告 · 准备进！</div>
+        <div id="beat-dots" class="dots" data-testid="beat-dots" aria-hidden="false"></div>
+        <div class="progress" aria-hidden="true"><div id="beat-progress" class="progress-bar"></div></div>
+        <div class="beat-meta">
+          本步第 <span id="now-beat">1</span> / <span id="now-beat-total">4</span> 拍
+          · <span id="now-status" data-state="idle">未播放</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button type="button" id="play-btn" class="primary" data-testid="play">▶ 播放</button>
+      <button type="button" id="pause-btn" data-testid="pause" disabled>⏸ 暂停</button>
+      <button type="button" id="stop-btn" data-testid="stop" disabled>■ 停止</button>
+      <label class="bpm-box" for="bpm">速度
+        <input type="range" id="bpm-range" min="40" max="240" step="1" value="96" aria-label="速度滑块">
+        <input type="number" id="bpm" min="30" max="300" step="1" value="96" data-testid="bpm">
+        <span>BPM</span>
+      </label>
+      <button type="button" id="freeze-btn" class="warn-btn" data-testid="freeze">模拟前台卡住 300ms</button>
+      <span id="freeze-status" class="hint" data-testid="freeze-status"></span>
+    </div>
+  </section>
+
+  <section class="card" aria-label="选段与每步设置">
+    <h2>选择跟拍段落</h2>
+    <div class="range-picker">
+      <label for="range-start">从第</label>
+      <select id="range-start" data-testid="range-start"></select>
+      <label for="range-end">步 到 第</label>
+      <select id="range-end" data-testid="range-end"></select>
+      <label for="range-end">步</label>
+      <span class="hint">（连续步骤，首尾相接循环）</span>
+    </div>
+    <p class="hint">总拍数包含空拍；勾选「预告入场」后，会在该步正拍的前一拍奏响不同的提示音。循环首步的预告自动包到上一轮最后一拍。</p>
+
+    <div class="table-wrap">
+      <table class="steps" id="rehearse-table" data-testid="steps-table">
+        <thead>
+          <tr>
+            <th>步</th><th>小节</th><th>页码</th><th>用哪份印本</th>
+            <th>总拍数（含空拍）</th><th>预告入场</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in steps %}
+          <tr data-step="{{ item.number }}" class="in-range">
+            <td class="num">{{ item.number }}</td>
+            <td class="num">第 {{ item.section }} 小节</td>
+            <td class="num">第 {{ item.page }} 页</td>
+            <td class="copy-cell">{{ item['copy'] }}</td>
+            <td>
+              <input type="number" class="beats-input" data-beats="{{ item.number }}"
+                     value="4" min="1" max="32" step="1" inputmode="numeric"
+                     aria-label="第 {{ item.number }} 步总拍数（含空拍）">
+            </td>
+            <td class="cue-cell">
+              <input type="checkbox" class="cue-input" data-cue="{{ item.number }}"
+                     {% if item.number == 1 %}checked{% endif %}
+                     aria-label="预告第 {{ item.number }} 步入场">
+              <span class="cue-tag" hidden>预告</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card selftest-card" aria-label="排练页自测">
+    <h2>排练页自测</h2>
+    <p class="hint">
+      用虚拟时钟和录音后端在本页直接验证四件事：循环入场（含首步预告包到上一轮末拍）、
+      半拍改速（剩余半拍按新速度走完，旧拍点取消）、300ms 短时卡顿（预排节拍照常响、恢复直追当前步）、
+      暂停继续与旧拍点取消。结果也可由命令行 <code>node tools/run_selftest.js</code> 复跑。
+    </p>
+    <div class="inline" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <button type="button" id="selftest-btn" data-testid="run-selftest">运行自测</button>
+      <span id="selftest-summary" data-testid="selftest-summary" role="status"></span>
+    </div>
+    <ul class="selftest-results" id="selftest-results" data-testid="selftest-results"></ul>
+  </section>
+
+  <details class="help card">
+    <summary>节拍与声音说明</summary>
+    <ul>
+      <li>普通拍是低音木鱼式短音；预告拍是明亮的双音提示，和普通拍明显不同。</li>
+      <li>调度器提前 0.8 秒把拍点交给 Web Audio；前台卡住 300ms 时声音仍由音频线程照常播出，画面恢复后按音频时钟直接对齐当前步。</li>
+      <li>播放中拖动速度：当前拍已走过的比例保持不变，剩下的比例按新拍长走完。</li>
+      <li>暂停立即静音并冻结拍内进度，同时取消所有已排未响的拍点；继续时从冻结处接上。</li>
+      <li>浏览器要求首次发声来自点击手势，所以请用页面上的播放按钮启动。</li>
+    </ul>
+  </details>
+</main>
+
+<script id="steps-data" type="application/json">{{ steps|tojson }}</script>
+<script src="{{ url_for('static', filename='beat-engine.js') }}"></script>
+<script src="{{ url_for('static', filename='rehearse-selftest.js') }}"></script>
+<script src="{{ url_for('static', filename='rehearse.js') }}"></script>
+</body>
+</html>

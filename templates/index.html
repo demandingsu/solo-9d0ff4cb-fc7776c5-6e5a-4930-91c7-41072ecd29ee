@@ -181,6 +181,7 @@
 <header class="masthead">
   <h1>排练分谱 · 排页</h1>
   <p>给乐手的排练分谱排页：按谱面顺序把小节接排到各页，用空拍翻页，反复时可以用不同页上的印本。算出页数最少的排法和每一步的页码。</p>
+  <p style="margin-top:10px"><a href="{{ url_for('rehearse') }}" style="display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:8px 18px;border-radius:6px">进入排练跟拍 · 循环打拍 / 入场预告 →</a></p>
 </header>
 
 <main>
@@ -340,6 +341,10 @@
           </table>
         </div>
         <p class="legend">底色标出的步之前有空拍，需要翻页；其余步与上一步同页。</p>
+        <p style="margin-top:12px">
+          <a href="{{ url_for('rehearse') }}" class="primary" style="display:inline-block;text-decoration:none;border-radius:6px;background:var(--accent);border:1px solid var(--accent);color:#fff;font-weight:700;padding:10px 20px">带着这份页码进入排练跟拍 →</a>
+          <span class="hint" style="margin-left:8px">选连续步骤、填每步总拍数、勾入场预告，网页循环打拍并亮出小节与页码。</span>
+        </p>
       </div>
 
     {% elif outcome and outcome.status == 'unsolvable' %}
